@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: crm_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: crm_saas
+      POSTGRES_USER: crm_user
+      POSTGRES_PASSWORD: crm_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - crm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crm_user -d crm_saas"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: crm_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: crm_saas
+      DB_USER: crm_user
+      DB_PASSWORD: crm_pass
+      JWT_SECRET: troque-este-segredo-em-producao-32chars
+      JWT_REFRESH_SECRET: troque-este-refresh-segredo-producao
+      EVOLUTION_MOCK: "true"
+      EVOLUTION_API_URL: http://localhost:8080
+      EVOLUTION_API_KEY: sua-global-api-key
+      WEBHOOK_TOKEN: token-webhook-secreto
+    ports:
+      - "3000:3000"
+    # Aplica schema + seed na subida e entao inicia o servidor
+    command: sh -c "node db/migrate.js && node db/seed.js && node src/server.js"
+
+volumes:
+  crm_pgdata:
