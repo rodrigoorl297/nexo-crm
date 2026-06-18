@@ -8,10 +8,39 @@ const config = require('../config');
  * para permitir testar o CRM sem uma instancia real rodando.
  */
 
+const httpsModule = require('https');
+const dns = require('dns');
+const config = require('../config');
+
+let customHttpsAgent = undefined;
+
+if (process.env.NODE_ENV !== 'production') {
+  customHttpsAgent = new httpsModule.Agent({ 
+    rejectUnauthorized: false, // Ignorar SSL invalido por ser conexao direta via IP
+    lookup: (hostname, options, callback) => {
+      if (hostname === 'api.crmnexo.local') {
+        if (options && options.all) {
+          callback(null, [{address: '2.24.217.196', family: 4}]);
+        } else {
+          callback(null, '2.24.217.196', 4);
+        }
+      } else {
+        dns.lookup(hostname, options, callback);
+      }
+    }
+  });
+}
+
+const baseURL = config.evolution?.apiUrl || process.env.EVOLUTION_API_URL || 'http://127.0.0.1:8080';
+
 const http = axios.create({
-  baseURL: config.evolution.apiUrl,
+  baseURL,
   timeout: 15000,
-  headers: { apikey: config.evolution.apiKey, 'Content-Type': 'application/json' },
+  httpsAgent: customHttpsAgent,
+  headers: { 
+    apikey: config.evolution?.apiKey || process.env.EVOLUTION_API_KEY, 
+    'Content-Type': 'application/json'
+  },
 });
 
 // QR Code base64 fake (1x1 png transparente) para o modo mock
@@ -34,6 +63,8 @@ const evolution = {
       instanceName: nomeInstancia,
       qrcode: true,
       integration: 'WHATSAPP-BAILEYS',
+      syncFullHistory: true,
+      readMessages: true,
       webhook: webhookUrl
         ? { url: webhookUrl, events: ['MESSAGES_UPSERT', 'CONNECTION_UPDATE'], byEvents: false }
         : undefined,
@@ -43,13 +74,35 @@ const evolution = {
 
   /**
    * Retorna o QR Code para conexao (base64).
+   * A v2.1.1 gera o QR de forma assincrona — faz polling ate aparecer.
    */
   async obterQrCode(nomeInstancia) {
     if (this.isMock()) {
       return { base64: QR_FAKE, pairingCode: 'MOCK-1234', mock: true };
     }
-    const { data } = await http.get(`/instance/connect/${nomeInstancia}`);
-    return data;
+    const MAX_TENTATIVAS = 10;
+    const INTERVALO_MS = 2000;
+
+    for (let i = 0; i < MAX_TENTATIVAS; i++) {
+      const { data } = await http.get(`/instance/connect/${nomeInstancia}`);
+
+      // v2.x retorna { base64: '...' } quando o QR ja esta pronto
+      if (data && data.base64) return data;
+
+      // Alguns builds retornam { qrcode: { base64: '...' } }
+      if (data && data.qrcode && data.qrcode.base64) {
+        return { base64: data.qrcode.base64, pairingCode: data.qrcode.pairingCode };
+      }
+
+      // Ainda nao gerou (retornou {count:0} ou similar) — aguarda e tenta de novo
+      if (i < MAX_TENTATIVAS - 1) {
+        await new Promise(resolve => setTimeout(resolve, INTERVALO_MS));
+      }
+    }
+
+    // Se depois de todas as tentativas nao veio QR, retorna sem base64
+    // O frontend ja trata esse caso mostrando "Aguardando QR..."
+    return { base64: null };
   },
 
   /**

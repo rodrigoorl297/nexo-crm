@@ -30,7 +30,19 @@ const whatsappService = {
     const inst = await instanciaRepo.buscarPorId(empresaId, instanciaId);
     if (!inst) throw new AppError('Instancia nao encontrada.', 404);
 
-    const qr = await evolution.obterQrCode(inst.nome_instancia);
+    let qr;
+    try {
+      qr = await evolution.obterQrCode(inst.nome_instancia);
+    } catch (error) {
+      if (error.response && error.response.status === 404) {
+        // Auto-recovery: if the instance doesn't exist on Evolution API (e.g. database reset), recreate it!
+        await evolution.criarInstancia(inst.nome_instancia, montarWebhookUrl());
+        qr = await evolution.obterQrCode(inst.nome_instancia);
+      } else {
+        throw error;
+      }
+    }
+
     await instanciaRepo.atualizarStatus(empresaId, instanciaId, 'conectando');
     return { qrcode: qr.base64 || qr.qrcode || null, pairingCode: qr.pairingCode || null, mock: !!qr.mock };
   },

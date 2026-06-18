@@ -4,15 +4,15 @@
 (function () {
   const NAV = [
     { grupo: 'Principal', itens: [
-      { id: 'dashboard', label: 'Visão geral', ico: '◧', view: 'dashboard' },
+      { id: 'dashboard', label: 'Visão geral', ico: '📊', view: 'dashboard' },
       { id: 'whatsapp', label: 'WhatsApp', ico: '💬', view: 'whatsapp', badge: true },
-      { id: 'funil', label: 'Funil de vendas', ico: '▦', view: 'funil' },
-      { id: 'clientes', label: 'Clientes', ico: '◎', view: 'clientes' },
-      { id: 'tarefas', label: 'Tarefas', ico: '✓', view: 'tarefas' },
+      { id: 'funil', label: 'Funil de vendas', ico: '🎯', view: 'funil' },
+      { id: 'clientes', label: 'Clientes', ico: '👥', view: 'clientes' },
+      { id: 'tarefas', label: 'Tarefas', ico: '✅', view: 'tarefas' },
     ]},
     { grupo: 'Gestão', papel: ['admin', 'gestor'], itens: [
-      { id: 'usuarios', label: 'Equipe', ico: '◐', view: 'usuarios' },
-      { id: 'auditoria', label: 'Auditoria', ico: '❏', view: 'auditoria' },
+      { id: 'usuarios', label: 'Equipe', ico: '🏢', view: 'usuarios' },
+      { id: 'auditoria', label: 'Auditoria', ico: '🔍', view: 'auditoria' },
     ]},
   ];
 
